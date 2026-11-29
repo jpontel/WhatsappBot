@@ -33,8 +33,12 @@ def _instalar_tracing_langfuse() -> None:
     credenciais = base64.b64encode(
         f"{settings.langfuse_public_key}:{settings.langfuse_secret_key}".encode()
     ).decode()
+    # Só TRACES: o endpoint OTLP do Langfuse aceita spans, não logs/metrics. Usar
+    # a env var genérica OTEL_EXPORTER_OTLP_ENDPOINT liga os 3 sinais em
+    # google/adk/telemetry/setup.py:_get_otel_exporters() — o export de logs
+    # batia 404 a cada turno (confirmado em produção).
     os.environ.setdefault(
-        "OTEL_EXPORTER_OTLP_ENDPOINT", f"{settings.langfuse_host}/api/public/otel"
+        "OTEL_EXPORTER_OTLP_TRACES_ENDPOINT", f"{settings.langfuse_host}/api/public/otel/v1/traces"
     )
     os.environ.setdefault(
         "OTEL_EXPORTER_OTLP_HEADERS",
