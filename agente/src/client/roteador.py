@@ -115,12 +115,12 @@ _TOOLS_POR_ROTA: dict[str, frozenset[str]] = {
     # wrapper em tools.py, não nomes de tool MCP crua.
     "nutricao": frozenset(
         {
-            "log_refeicao",
-            "log_peso",
-            "log_medida",
-            "get_resumo_dia_nutricao",
-            "get_metas_nutricao",
-            "set_metas_nutricao",
+            "registrar_refeicao",
+            "registrar_peso",
+            "registrar_medida",
+            "consultar_resumo_nutricao",
+            "consultar_metas_nutricao",
+            "definir_metas_nutricao",
         }
     ),
     "busca": frozenset({"buscar_web", "buscar_artigos", "deepsearch_artigos"}),

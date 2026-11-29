@@ -1368,7 +1368,7 @@ def _identidade_mystats() -> tuple[str | None, str | None]:
     return numero, None
 
 
-async def log_refeicao(
+async def registrar_refeicao(
     descricao: str,
     calorias: float,
     proteina_g: float,
@@ -1399,10 +1399,10 @@ async def log_refeicao(
     }
     if registrado_em:
         args["registrado_em"] = registrado_em
-    return json.loads(await chamar_mystats("log_refeicao", args))
+    return json.loads(await chamar_mystats("registrar_refeicao", args))
 
 
-async def log_peso(peso_kg: float, registrado_em: str = "") -> dict:
+async def registrar_peso(peso_kg: float, registrado_em: str = "") -> dict:
     """Registra uma pesagem no MyStats.
 
     Args:
@@ -1415,10 +1415,10 @@ async def log_peso(peso_kg: float, registrado_em: str = "") -> dict:
     args = {"peso_kg": peso_kg, "numero_whatsapp": numero}
     if registrado_em:
         args["registrado_em"] = registrado_em
-    return json.loads(await chamar_mystats("log_peso", args))
+    return json.loads(await chamar_mystats("registrar_peso", args))
 
 
-async def log_medida(
+async def registrar_medida(
     quadril_cm: float = 0.0,
     cintura_cm: float = 0.0,
     coxa_cm: float = 0.0,
@@ -1448,10 +1448,10 @@ async def log_medida(
         args["braco_cm"] = braco_cm
     if registrado_em:
         args["registrado_em"] = registrado_em
-    return json.loads(await chamar_mystats("log_medida", args))
+    return json.loads(await chamar_mystats("registrar_medida", args))
 
 
-async def get_resumo_dia_nutricao(dia: str = "") -> dict:
+async def consultar_resumo_nutricao(dia: str = "") -> dict:
     """Resumo do dia no MyStats: refeições, totais de calorias/proteína e meta vigente.
 
     Args:
@@ -1466,7 +1466,7 @@ async def get_resumo_dia_nutricao(dia: str = "") -> dict:
     return json.loads(await chamar_mystats("get_resumo_dia", args))
 
 
-async def get_metas_nutricao() -> dict:
+async def consultar_metas_nutricao() -> dict:
     """Retorna a meta de calorias/proteína vigente da pessoa no MyStats."""
     numero, erro = _identidade_mystats()
     if erro:
@@ -1474,7 +1474,7 @@ async def get_metas_nutricao() -> dict:
     return json.loads(await chamar_mystats("get_metas", {"numero_whatsapp": numero}))
 
 
-async def set_metas_nutricao(
+async def definir_metas_nutricao(
     meta_calorias: float, meta_proteina_g: float, vigente_desde: str = ""
 ) -> dict:
     """Define uma nova meta de calorias/proteína no MyStats (histórico preservado).
