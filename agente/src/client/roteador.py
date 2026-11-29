@@ -110,6 +110,19 @@ _TOOLS_POR_ROTA: dict[str, frozenset[str]] = {
         }
     ),
     "rosto": frozenset({"registrar_rosto", "esquecer_rosto", "buscar_contato"}),
+    # MyStats (nutrição/peso/medidas) — servidor MCP próprio, SEM toolset no
+    # ADK (ver nota em root_agent.py/config.py). Nomes = funções Python
+    # wrapper em tools.py, não nomes de tool MCP crua.
+    "nutricao": frozenset(
+        {
+            "log_refeicao",
+            "log_peso",
+            "log_medida",
+            "get_resumo_dia_nutricao",
+            "get_metas_nutricao",
+            "set_metas_nutricao",
+        }
+    ),
     "busca": frozenset({"buscar_web", "buscar_artigos", "deepsearch_artigos"}),
     # Download de vídeo (YouTube/Twitter-X) — ANTES de "busca" na ordem de
     # decidir_rota, senão qualquer URL cai em "busca" (ver _RE_BUSCA) e o LLM
@@ -202,6 +215,18 @@ _RE_ROSTO_MENCAO = re.compile(r"\brosto\w*\b")
 # Cadastro de pessoa pelo número (sem imagem): "cadastra o fulano <número>",
 # "registra esse número como Maria". Só admin (checado em decidir_rota).
 _RE_CADASTRO = re.compile(r"\b(cadastr\w*|registr\w*)\b")
+# Nutrição/peso/medidas (MyStats). Verbos de comer/pesar/medir no passado (o
+# jeito natural de relatar o que já aconteceu) + perguntas sobre resumo/meta.
+# Exige vocabulário BEM específico de rastreamento (não só "registra que", que
+# já é de _RE_MEMORIA) para não roubar rota de pedidos de memória genéricos.
+_RE_NUTRICAO = re.compile(
+    r"\b(comi|comeu|comemos|almocei|almocou|jantei|jantou|lanchei|lanchou)\b"
+    r"|\b(tomei|tomou)\s+(o\s+)?cafe da manha\b"
+    r"|\bme pesei|\bpesei\b|\bmeu peso (e|eh|atual|hoje)\b"
+    r"|\b(quantas calorias|quanta proteina|quanto (eu )?comi|resumo (do dia|alimentar)|bati (a )?meta|minha meta (de )?(calorias|proteina)|qual (e |eh )?(a )?minha meta)\b"
+    r"|\b(mudar|muda|defin\w*|atualiz\w*|nova)\s+(a\s+)?(minha\s+)?meta\s+(de\s+)?(calorias|proteina)\b"
+    r"|\b(quadril|cintura|coxa|braco)\w*\s+(cm|centimetros?)\b"
+)
 _RE_BUSCA = re.compile(
     r"\b(pesquis\w*|procur\w*|busca na web|busca no|o que e|o que foi|quem e|quem foi|noticia\w*|preco de|cotacao|quanto custa|artigo\w*|paper\w*|estudo\w* sobre|cientific\w*)\b|https?://"
 )
@@ -387,6 +412,12 @@ def decidir_rota(
     # Exclui "você lembra de..." (pergunta sobre recall, não pedido de lembrete).
     if _RE_LEMBRETE.search(m) and not _RE_LEMBRETE_RECALL.search(m):
         return "lembrete"
+
+    # 6.5) Nutrição/peso/medidas (MyStats) — só cadastrado. ANTES de memória (7)
+    # porque "registra que comi pizza" bateria em _RE_MEMORIA ("registra que")
+    # e roubaria a rota sem nenhuma tool de nutrição no cardápio.
+    if registrado and _RE_NUTRICAO.search(m):
+        return "nutricao"
 
     # 7) Memória (só faz sentido para pessoa cadastrada).
     if registrado and _RE_MEMORIA.search(m):

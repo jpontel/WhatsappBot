@@ -160,6 +160,20 @@ class Settings(BaseSettings):
     # marcar "❌ Agente fora do ar".
     notes_mcp_sse_timeout_seg: float = 120.0
 
+    # --- MyStats (nutrição/peso/medidas) — servidor MCP próprio -------------------
+    # `mystats_mcp_url` VAZIO = integração DESLIGADA (kill switch), mesmo padrão
+    # de `notes_mcp_url`. Diferente de Notes, aqui NÃO existe toolset registrado
+    # no ADK: as tools cruas (log_refeicao, log_peso, ...) exigem injetar a
+    # identidade confiável do turno (numero_whatsapp) ANTES da chamada, então os
+    # wrappers Python em tools.py chamam o servidor direto via
+    # `shared/mystats_client.py` (mesmo princípio de `chamar_mcp`, mas com
+    # Bearer token e apontando para outro servidor). Ver
+    # docs/arquitetura-mystats.md (D13) no repo MyStats.
+    mystats_mcp_url: str = ""  # ex.: http://mystats:8787/mcp
+    mystats_mcp_token: str = ""  # Bearer do BOT (não o do dono) — NUNCA no YAML versionado
+    mystats_mcp_timeout_seg: float = 4.0
+    mystats_mcp_sse_timeout_seg: float = 30.0
+
     # Janela de histórico enviada ao modelo por turno. O ADK, por padrão,
     # replaya a SESSÃO INTEIRA (todos os eventos desde sempre) a cada /chat —
     # isso infla custo/latência e faz o modelo imitar chamadas de tool antigas

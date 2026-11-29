@@ -15,6 +15,7 @@ from config import settings
 from repo import memoria_repo, rosto_repo
 from shared import log_buffer, request_context
 from shared.mcp_client import chamar_mcp, chamar_mcp_texto
+from shared.mystats_client import chamar_mystats
 
 # --- Rate limit de GERAÇÃO de imagens por usuário ----------------------------
 # Cada chamada à API de imagem do Gemini custa; este teto evita que um usuário
@@ -1346,3 +1347,151 @@ async def inspecionar_logs(
     if not eh_admin:
         return {"erro": "Só o admin pode inspecionar os logs."}
     return log_buffer.recuperar(nivel=nivel, comp=(comp or None), limite=limite, resumo=resumo)
+
+
+# --- MyStats (nutrição/peso/medidas) -----------------------------------------
+# Wrappers que chamam o servidor MCP MyStats via `chamar_mystats` — NÃO um
+# MCPToolset do ADK (ver nota em `config.py`, `mystats_mcp_url`). O MyStats é
+# multiusuário (D13 em docs/arquitetura-mystats.md no repo MyStats): cada
+# contato do bot tem seus próprios dados, isolados por `numero_whatsapp`.
+# Esse campo NUNCA aparece no schema exposto ao Gemini — é sempre a
+# identidade confiável do turno (`request_context`), igual ao padrão já
+# usado por `agendar_alerta`. Exige `registrado` (mesmo gate de
+# `salvar_memoria`/`agendar_alerta`).
+
+
+def _identidade_mystats() -> tuple[str | None, str | None]:
+    """(numero, erro) — numero=None e erro preenchido se não cadastrado."""
+    numero, _eh_admin, registrado = request_context.atual()
+    if not registrado or not numero:
+        return None, "Isso só funciona para pessoas cadastradas."
+    return numero, None
+
+
+async def log_refeicao(
+    descricao: str,
+    calorias: float,
+    proteina_g: float,
+    tipo_refeicao: str = "outro",
+    registrado_em: str = "",
+) -> dict:
+    """Registra uma refeição no MyStats (calorias/proteína estimadas por VOCÊ).
+
+    Estime `calorias` e `proteina_g` a partir do que a pessoa descreveu — o
+    servidor só valida e grava, não faz essa conta.
+
+    Args:
+        descricao: o que foi comido, como a pessoa descreveu.
+        calorias: sua estimativa de calorias (kcal).
+        proteina_g: sua estimativa de proteína (g).
+        tipo_refeicao: cafe_da_manha | almoco | lanche | jantar | outro.
+        registrado_em: data/hora ISO 8601 da refeição; vazio = agora.
+    """
+    numero, erro = _identidade_mystats()
+    if erro:
+        return {"erro": erro}
+    args = {
+        "descricao": descricao,
+        "calorias": calorias,
+        "proteina_g": proteina_g,
+        "tipo_refeicao": tipo_refeicao,
+        "numero_whatsapp": numero,
+    }
+    if registrado_em:
+        args["registrado_em"] = registrado_em
+    return json.loads(await chamar_mystats("log_refeicao", args))
+
+
+async def log_peso(peso_kg: float, registrado_em: str = "") -> dict:
+    """Registra uma pesagem no MyStats.
+
+    Args:
+        peso_kg: peso em quilogramas.
+        registrado_em: data ISO 8601 (YYYY-MM-DD) da pesagem; vazio = hoje.
+    """
+    numero, erro = _identidade_mystats()
+    if erro:
+        return {"erro": erro}
+    args = {"peso_kg": peso_kg, "numero_whatsapp": numero}
+    if registrado_em:
+        args["registrado_em"] = registrado_em
+    return json.loads(await chamar_mystats("log_peso", args))
+
+
+async def log_medida(
+    quadril_cm: float = 0.0,
+    cintura_cm: float = 0.0,
+    coxa_cm: float = 0.0,
+    braco_cm: float = 0.0,
+    registrado_em: str = "",
+) -> dict:
+    """Registra medidas corporais no MyStats. Informe ao menos uma (>0).
+
+    Args:
+        quadril_cm: circunferência do quadril, se informada.
+        cintura_cm: circunferência da cintura, se informada.
+        coxa_cm: circunferência da coxa, se informada.
+        braco_cm: circunferência do braço, se informada.
+        registrado_em: data ISO 8601 (YYYY-MM-DD) da medição; vazio = hoje.
+    """
+    numero, erro = _identidade_mystats()
+    if erro:
+        return {"erro": erro}
+    args = {"numero_whatsapp": numero}
+    if quadril_cm:
+        args["quadril_cm"] = quadril_cm
+    if cintura_cm:
+        args["cintura_cm"] = cintura_cm
+    if coxa_cm:
+        args["coxa_cm"] = coxa_cm
+    if braco_cm:
+        args["braco_cm"] = braco_cm
+    if registrado_em:
+        args["registrado_em"] = registrado_em
+    return json.loads(await chamar_mystats("log_medida", args))
+
+
+async def get_resumo_dia_nutricao(dia: str = "") -> dict:
+    """Resumo do dia no MyStats: refeições, totais de calorias/proteína e meta vigente.
+
+    Args:
+        dia: data ISO 8601 (YYYY-MM-DD); vazio = hoje.
+    """
+    numero, erro = _identidade_mystats()
+    if erro:
+        return {"erro": erro}
+    args = {"numero_whatsapp": numero}
+    if dia:
+        args["dia"] = dia
+    return json.loads(await chamar_mystats("get_resumo_dia", args))
+
+
+async def get_metas_nutricao() -> dict:
+    """Retorna a meta de calorias/proteína vigente da pessoa no MyStats."""
+    numero, erro = _identidade_mystats()
+    if erro:
+        return {"erro": erro}
+    return json.loads(await chamar_mystats("get_metas", {"numero_whatsapp": numero}))
+
+
+async def set_metas_nutricao(
+    meta_calorias: float, meta_proteina_g: float, vigente_desde: str = ""
+) -> dict:
+    """Define uma nova meta de calorias/proteína no MyStats (histórico preservado).
+
+    Args:
+        meta_calorias: nova meta diária de calorias (kcal).
+        meta_proteina_g: nova meta diária de proteína (g).
+        vigente_desde: data ISO 8601 (YYYY-MM-DD) a partir de quando vale; vazio = hoje.
+    """
+    numero, erro = _identidade_mystats()
+    if erro:
+        return {"erro": erro}
+    args = {
+        "meta_calorias": meta_calorias,
+        "meta_proteina_g": meta_proteina_g,
+        "numero_whatsapp": numero,
+    }
+    if vigente_desde:
+        args["vigente_desde"] = vigente_desde
+    return json.loads(await chamar_mystats("set_metas", args))

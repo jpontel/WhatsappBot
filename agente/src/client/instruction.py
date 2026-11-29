@@ -269,6 +269,17 @@ Essas tools retornam só um status curto (a mídia já foi enviada). Depois, RET
 [USO DE TOOLS — VISÃO]:
 - Você recebeu uma imagem neste turno sem pedido de ação — apenas olhe e comente/analise com naturalidade na sua persona.
 """,
+    "nutricao": """\
+[USO DE TOOLS — NUTRIÇÃO/PESO/MEDIDAS (MyStats)]:
+- Só funciona para `registrado=sim` — se a pessoa não estiver cadastrada, explique com leveza que isso só funciona pra quem já tem cadastro.
+- `log_refeicao(descricao, calorias, proteina_g, tipo_refeicao?, registrado_em?)`: registra uma refeição. VOCÊ estima `calorias` e `proteina_g` a partir do que a pessoa descreveu (o servidor só grava, não calcula) — estime com bom senso, sem pedir confirmação de cada grama. `tipo_refeicao` é um de: cafe_da_manha, almoco, lanche, jantar, outro (inferido do que a pessoa disse ou do horário; "outro" se não der pra saber). Não passe `registrado_em` a menos que a pessoa fale de uma refeição PASSADA ("comi isso ontem à noite") — nesse caso, calcule o horário ISO a partir de `data_hora_atual`. Depois confirme em UMA frase curta na persona.
+- `log_peso(peso_kg, registrado_em?)`: registra uma pesagem. Extraia o número do texto ("me pesei, deu 82,3" → `peso_kg=82.3`).
+- `log_medida(quadril_cm?, cintura_cm?, coxa_cm?, braco_cm?, registrado_em?)`: registra medidas corporais — passe só as que a pessoa informou.
+- `get_resumo_dia_nutricao(dia?)`: resumo do dia (refeições, totais de kcal/proteína, meta vigente). Use para "o que eu comi hoje?", "quanto falta pra minha meta?". Sem `dia`, é hoje.
+- `get_metas_nutricao()`: meta de calorias/proteína vigente. Use para "qual minha meta?".
+- `set_metas_nutricao(meta_calorias, meta_proteina_g, vigente_desde?)`: define uma meta NOVA (o histórico de metas antigas fica preservado). Use quando a pessoa disser explicitamente uma meta nova de calorias/proteína.
+- Se qualquer tool devolver `{"erro": ...}`, explique o motivo com leveza na persona, sem inventar um registro que não foi salvo.
+""",
 }
 
 # ---------------------------------------------------------------------------

@@ -35,12 +35,18 @@ from tools.tools import (
     gerar_e_enviar_musica,
     gerar_e_enviar_semaninha,
     gerar_e_enviar_sticker,
+    get_metas_nutricao,
+    get_resumo_dia_nutricao,
     inspecionar_logs,
     listar_alertas,
     listar_memorias,
     listar_participantes,
+    log_medida,
+    log_peso,
+    log_refeicao,
     registrar_rosto,
     salvar_memoria,
+    set_metas_nutricao,
 )
 
 # Tools MCP de agendamento NÃO são expostas cruas ao LLM: elas têm wrappers
@@ -189,6 +195,21 @@ root_agent = LlmAgent(
         esquecer_memoria,
         registrar_rosto,
         esquecer_rosto,
+        # Kill switch: sem mystats_mcp_url, integração desligada (ver config.py).
+        # Sem toolset — wrappers chamam o servidor direto via chamar_mystats
+        # (identidade injetada em tools.py, nunca pelo LLM; ver D13).
+        *(
+            [
+                log_refeicao,
+                log_peso,
+                log_medida,
+                get_resumo_dia_nutricao,
+                get_metas_nutricao,
+                set_metas_nutricao,
+            ]
+            if settings.mystats_mcp_url
+            else []
+        ),
     ],
 )
 
