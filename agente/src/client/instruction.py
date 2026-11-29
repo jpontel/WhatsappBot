@@ -15,7 +15,7 @@ Todo o texto foi MOVIDO verbatim do INSTRUCTION original — nada reescrito.
 # IDENTIDADE — fonte ÚNICA do nome do bot. Referenciada pela persona (abaixo) e
 # pelo `name` do agente ADK (root_agent.py). Mudou o nome? Mude SÓ aqui.
 # ---------------------------------------------------------------------------
-NOME_BOT = "LulaDroid"
+NOME_BOT = "guiguIA"
 
 # ---------------------------------------------------------------------------
 # NÚCLEO — persona. SEMPRE presente no prompt.
