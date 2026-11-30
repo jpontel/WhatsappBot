@@ -389,7 +389,17 @@ def decidir_rota(
     # "cadastra" cai na regra de rosto acima). Verbo de cadastrar/registrar.
     # Exclui menção a "rosto" (ver _RE_ROSTO_MENCAO) — sem isso rouba perguntas
     # tipo "tem o rosto cadastrado de X?" pra uma rota sem tool nenhuma pra isso.
-    if eh_admin and (not tem_imagem) and _RE_CADASTRO.search(m) and not _RE_ROSTO_MENCAO.search(m):
+    # Exclui também mensagens de nutrição (ver _RE_NUTRICAO, 6.5) — mesma classe
+    # de bug do 0.6: "...e registre o almoço..." bate em `registr\w*` e rouba a
+    # rota de "nutricao" (sem tool de resumo/log no cardápio), fazendo o LLM
+    # alucinar uma tool inexistente (ex.: "puxar_resumo_diario").
+    if (
+        eh_admin
+        and (not tem_imagem)
+        and _RE_CADASTRO.search(m)
+        and not _RE_ROSTO_MENCAO.search(m)
+        and not (registrado and _RE_NUTRICAO.search(m))
+    ):
         return "cadastro"
 
     # 2) Edição da imagem do turno (imagem presente + verbo de edição).
@@ -410,7 +420,15 @@ def decidir_rota(
 
     # 6) Lembrete / agendamento (marcador temporal ou verbo de lembrar).
     # Exclui "você lembra de..." (pergunta sobre recall, não pedido de lembrete).
-    if _RE_LEMBRETE.search(m) and not _RE_LEMBRETE_RECALL.search(m):
+    # Exclui também nutrição (ver 6.5) — mesma classe de bug do 1.1/cadastro: o
+    # marcador genérico `as \d{1,2}h` do _RE_LEMBRETE bate em relatos de refeição
+    # ("às 16h eu almocei...") e roubaria a rota antes de chegar em "nutricao",
+    # fazendo o LLM alucinar uma tool inexistente.
+    if (
+        _RE_LEMBRETE.search(m)
+        and not _RE_LEMBRETE_RECALL.search(m)
+        and not (registrado and _RE_NUTRICAO.search(m))
+    ):
         return "lembrete"
 
     # 6.5) Nutrição/peso/medidas (MyStats) — só cadastrado. ANTES de memória (7)
