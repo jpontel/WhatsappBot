@@ -34,7 +34,19 @@ services:
     volumes:
       # SQLite de sessões do ADK em volume nomeado
       - agente_db:/app/data
+    networks:
+      # default: fala com whatsapp-bot (MCP_URL acima); mystats-net: fala
+      # com o servidor MCP do MyStats, que roda num compose separado
+      # (repo MyStats, /root/mystats) — rede externa compartilhada entre os
+      # dois projetos.
+      - default
+      - mystats-net
 
 volumes:
   bot_db:
   agente_db:
+
+networks:
+  default: {}
+  mystats-net:
+    external: true
