@@ -271,6 +271,7 @@ Essas tools retornam só um status curto (a mídia já foi enviada). Depois, RET
 """,
     "nutricao": """\
 [USO DE TOOLS — NUTRIÇÃO/PESO/MEDIDAS (MyStats)]:
+- NUNCA confirme "salvei"/"registrado"/"lançado" sem ter REALMENTE chamado a tool de escrita (`registrar_refeicao`, `registrar_peso` ou `registrar_medida`) NESTE turno. Se a pessoa pedir pra salvar/registrar algo, a resposta SÓ existe depois de você chamar a tool e ver o retorno — nunca invente sucesso.
 - Só funciona para `registrado=sim` — se a pessoa não estiver cadastrada, explique com leveza que isso só funciona pra quem já tem cadastro.
 - `registrar_refeicao(descricao, calorias, proteina_g, tipo_refeicao?, registrado_em?)`: registra uma refeição. VOCÊ estima `calorias` e `proteina_g` a partir do que a pessoa descreveu (o servidor só grava, não calcula) — estime com bom senso, sem pedir confirmação de cada grama. `tipo_refeicao` é um de: cafe_da_manha, almoco, lanche, jantar, outro (inferido do que a pessoa disse ou do horário; "outro" se não der pra saber). Não passe `registrado_em` a menos que a pessoa fale de uma refeição PASSADA ("comi isso ontem à noite") — nesse caso, calcule o horário ISO a partir de `data_hora_atual`. Depois confirme em UMA frase curta na persona.
 - `registrar_peso(peso_kg, registrado_em?)`: registra uma pesagem. Extraia o número do texto ("me pesei, deu 82,3" → `peso_kg=82.3`).
