@@ -21,8 +21,11 @@ from tools.tools import (
     buscar_web,
     cadastrar_pessoa,
     cancelar_alerta,
+    consultar_metas_nutricao,
+    consultar_resumo_nutricao,
     converter_em_sticker,
     deepsearch_artigos,
+    definir_metas_nutricao,
     editar_alerta,
     editar_e_enviar_imagem,
     editar_e_enviar_sticker,
@@ -35,8 +38,6 @@ from tools.tools import (
     gerar_e_enviar_musica,
     gerar_e_enviar_semaninha,
     gerar_e_enviar_sticker,
-    consultar_metas_nutricao,
-    consultar_resumo_nutricao,
     inspecionar_logs,
     listar_alertas,
     listar_memorias,
@@ -46,7 +47,6 @@ from tools.tools import (
     registrar_refeicao,
     registrar_rosto,
     salvar_memoria,
-    definir_metas_nutricao,
 )
 
 # Tools MCP de agendamento NÃO são expostas cruas ao LLM: elas têm wrappers
