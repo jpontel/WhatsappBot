@@ -163,14 +163,15 @@ class Settings(BaseSettings):
     # --- MyStats (nutrição/peso/medidas) — servidor MCP próprio -------------------
     # `mystats_mcp_url` VAZIO = integração DESLIGADA (kill switch), mesmo padrão
     # de `notes_mcp_url`. Diferente de Notes, aqui NÃO existe toolset registrado
-    # no ADK: as tools cruas DO SERVIDOR MyStats (nomes em inglês — log_refeicao,
-    # get_metas, ... — ver mcp-server/src/mystats_mcp/tools.py no repo MyStats,
+    # no ADK: as tools cruas DO SERVIDOR MyStats (mesmos nomes em pt-BR dos
+    # wrappers abaixo — ver mcp-server/src/mystats_mcp/tools.py no repo MyStats,
     # fora deste monorepo) exigem injetar a identidade confiável do turno
     # (numero_whatsapp) ANTES da chamada. Por isso os wrappers Python EXPOSTOS
-    # AO GEMINI vivem em `tools.py` com nomes em pt-BR (registrar_refeicao,
+    # AO GEMINI vivem em `tools.py` com os mesmos nomes (registrar_refeicao,
     # registrar_peso, registrar_medida, consultar_resumo_nutricao,
-    # consultar_metas_nutricao, definir_metas_nutricao — seguindo a convenção
-    # deste repo), e chamam o servidor direto via `shared/mystats_client.py`
+    # consultar_metas_nutricao, definir_metas_nutricao — alinhados 1:1 com a
+    # tool crua, sem camada de tradução), e chamam o servidor direto via
+    # `shared/mystats_client.py`
     # (mesmo princípio de `chamar_mcp`, mas com Bearer token e apontando para
     # outro servidor). Ver docs/arquitetura-mystats.md (D13) no repo MyStats.
     mystats_mcp_url: str = ""  # ex.: http://mystats:8787/mcp

@@ -1399,7 +1399,7 @@ async def registrar_refeicao(
     }
     if registrado_em:
         args["registrado_em"] = registrado_em
-    return json.loads(await chamar_mystats("log_refeicao", args))
+    return json.loads(await chamar_mystats("registrar_refeicao", args))
 
 
 async def registrar_peso(peso_kg: float, registrado_em: str = "") -> dict:
@@ -1415,7 +1415,7 @@ async def registrar_peso(peso_kg: float, registrado_em: str = "") -> dict:
     args = {"peso_kg": peso_kg, "numero_whatsapp": numero}
     if registrado_em:
         args["registrado_em"] = registrado_em
-    return json.loads(await chamar_mystats("log_peso", args))
+    return json.loads(await chamar_mystats("registrar_peso", args))
 
 
 async def registrar_medida(
@@ -1448,7 +1448,7 @@ async def registrar_medida(
         args["braco_cm"] = braco_cm
     if registrado_em:
         args["registrado_em"] = registrado_em
-    return json.loads(await chamar_mystats("log_medida", args))
+    return json.loads(await chamar_mystats("registrar_medida", args))
 
 
 async def consultar_resumo_nutricao(dia: str = "") -> dict:
@@ -1463,7 +1463,7 @@ async def consultar_resumo_nutricao(dia: str = "") -> dict:
     args = {"numero_whatsapp": numero}
     if dia:
         args["dia"] = dia
-    return json.loads(await chamar_mystats("get_resumo_dia", args))
+    return json.loads(await chamar_mystats("consultar_resumo_nutricao", args))
 
 
 async def consultar_metas_nutricao() -> dict:
@@ -1471,7 +1471,7 @@ async def consultar_metas_nutricao() -> dict:
     numero, erro = _identidade_mystats()
     if erro:
         return {"erro": erro}
-    return json.loads(await chamar_mystats("get_metas", {"numero_whatsapp": numero}))
+    return json.loads(await chamar_mystats("consultar_metas_nutricao", {"numero_whatsapp": numero}))
 
 
 async def definir_metas_nutricao(
@@ -1494,4 +1494,4 @@ async def definir_metas_nutricao(
     }
     if vigente_desde:
         args["vigente_desde"] = vigente_desde
-    return json.loads(await chamar_mystats("set_metas", args))
+    return json.loads(await chamar_mystats("definir_metas_nutricao", args))
