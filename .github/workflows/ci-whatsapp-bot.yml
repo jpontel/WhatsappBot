@@ -67,5 +67,10 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y python3 build-essential libcairo2-dev libpango1.0-dev libjpeg-dev libgif-dev librsvg2-dev
+      # GITHUB_TOKEN autentica o download do binário do youtube-dl-exec
+      # (postinstall) — sem isso, o IP compartilhado do runner esbarra no
+      # rate limit da API do GitHub (visto no deploy #12, run 46344251156).
       - run: npm ci
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       - run: npm test
