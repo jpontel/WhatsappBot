@@ -1399,7 +1399,7 @@ async def registrar_refeicao(
     }
     if registrado_em:
         args["registrado_em"] = registrado_em
-    return json.loads(await chamar_mystats("registrar_refeicao", args))
+    return json.loads(await chamar_mystats("log_refeicao", args))
 
 
 async def registrar_peso(peso_kg: float, registrado_em: str = "") -> dict:
@@ -1415,7 +1415,7 @@ async def registrar_peso(peso_kg: float, registrado_em: str = "") -> dict:
     args = {"peso_kg": peso_kg, "numero_whatsapp": numero}
     if registrado_em:
         args["registrado_em"] = registrado_em
-    return json.loads(await chamar_mystats("registrar_peso", args))
+    return json.loads(await chamar_mystats("log_peso", args))
 
 
 async def registrar_medida(
@@ -1448,7 +1448,7 @@ async def registrar_medida(
         args["braco_cm"] = braco_cm
     if registrado_em:
         args["registrado_em"] = registrado_em
-    return json.loads(await chamar_mystats("registrar_medida", args))
+    return json.loads(await chamar_mystats("log_medida", args))
 
 
 async def consultar_resumo_nutricao(dia: str = "") -> dict:
