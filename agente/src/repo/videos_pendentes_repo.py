@@ -41,6 +41,18 @@ def _caminho_db() -> str:
     return url.split("///", 1)[1] if "///" in url else "agente.db"
 
 
+def _migrar_coluna_antiga(conn: sqlite3.Connection) -> None:
+    """`CREATE TABLE IF NOT EXISTS` não evolui uma tabela já existente — se o
+    processo já tinha criado `videos_pendentes` com o nome antigo da coluna
+    (`operation_name`, de antes da migração Veo→Interactions API), o INSERT
+    quebraria com "no such column: interaction_id". Renomeia a coluna (sem
+    perder as linhas) se encontrar o schema antigo."""
+    colunas = {row[1] for row in conn.execute("PRAGMA table_info(videos_pendentes)")}
+    if "operation_name" in colunas and "interaction_id" not in colunas:
+        conn.execute("ALTER TABLE videos_pendentes RENAME COLUMN operation_name TO interaction_id")
+        conn.commit()
+
+
 def _conexao() -> sqlite3.Connection:
     global _conn
     if _conn is None:
@@ -60,6 +72,7 @@ def _conexao() -> sqlite3.Connection:
             )"""
         )
         conn.commit()
+        _migrar_coluna_antiga(conn)
         _conn = conn
     return _conn
 
