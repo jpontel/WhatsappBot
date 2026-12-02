@@ -1,10 +1,10 @@
-"""Testes das tools de geração de vídeo (Veo) — disparo assíncrono + cota.
+"""Testes das tools de geração de vídeo — disparo assíncrono + cota.
 
 Padrão de mock igual ao resto do arquivo de tools: o ÚNICO ponto que toca a API
-de verdade (`_iniciar_video_operacao`) é substituído; cota (`permissoes_repo`) e
+de verdade (`_iniciar_video_interacao`) é substituído; cota (`permissoes_repo`) e
 fila de entrega (`videos_pendentes_repo`) também são mockadas — aqui testamos só
 o CONTRATO (debita/devolve cota na hora certa, grava a pendência certa), não a
-chamada real ao Veo.
+chamada real à API.
 """
 
 from contextlib import contextmanager
@@ -25,9 +25,9 @@ def _ident(numero, eh_admin=False, registrado=True):
         rc.limpar(tk)
 
 
-class _FakeOperation:
-    def __init__(self, name):
-        self.name = name
+class _FakeInteracao:
+    def __init__(self, id_):
+        self.id = id_
 
 
 def _mock_debitar(monkeypatch, retorno=None):
@@ -78,9 +78,9 @@ async def test_gerar_video_limite_atingido_nao_dispara(monkeypatch):
 
     async def fake_iniciar(*a, **k):
         chamou.append(True)
-        return _FakeOperation("op/1")
+        return _FakeInteracao("op/1")
 
-    monkeypatch.setattr(tools, "_iniciar_video_operacao", fake_iniciar)
+    monkeypatch.setattr(tools, "_iniciar_video_interacao", fake_iniciar)
 
     with _ident("U"):
         res = await tools.gerar_e_enviar_video("um gato surfando", "JID")
@@ -96,9 +96,9 @@ async def test_gerar_video_ok_debita_cota_e_grava_pendencia(monkeypatch):
     async def fake_iniciar(prompt, fotos=None):
         assert prompt == "um gato surfando"
         assert fotos is None
-        return _FakeOperation("operations/abc")
+        return _FakeInteracao("operations/abc")
 
-    monkeypatch.setattr(tools, "_iniciar_video_operacao", fake_iniciar)
+    monkeypatch.setattr(tools, "_iniciar_video_interacao", fake_iniciar)
 
     with _ident("5541999999999"):
         res = await tools.gerar_e_enviar_video("um gato surfando", "JID-destino")
@@ -107,7 +107,7 @@ async def test_gerar_video_ok_debita_cota_e_grava_pendencia(monkeypatch):
     assert debitos == [("gerar-video", "5541999999999")]
     assert len(pendencias) == 1
     assert pendencias[0]["jid"] == "JID-destino"
-    assert pendencias[0]["operation_name"] == "operations/abc"
+    assert pendencias[0]["interaction_id"] == "operations/abc"
     assert pendencias[0]["prompt"] == "um gato surfando"
     assert pendencias[0].get("nomes_pessoas") is None
 
@@ -120,7 +120,7 @@ async def test_gerar_video_falha_ao_iniciar_devolve_cota(monkeypatch):
     async def fake_iniciar(*a, **k):
         raise RuntimeError("api fora do ar")
 
-    monkeypatch.setattr(tools, "_iniciar_video_operacao", fake_iniciar)
+    monkeypatch.setattr(tools, "_iniciar_video_interacao", fake_iniciar)
 
     with _ident("5541999999999"):
         res = await tools.gerar_e_enviar_video("x", "JID")
@@ -165,9 +165,9 @@ async def test_gerar_video_com_pessoas_ok_debita_e_grava_nomes(monkeypatch):
 
     async def fake_iniciar(prompt, fotos=None):
         assert fotos is not None and len(fotos) == 1
-        return _FakeOperation("operations/com-pessoas")
+        return _FakeInteracao("operations/com-pessoas")
 
-    monkeypatch.setattr(tools, "_iniciar_video_operacao", fake_iniciar)
+    monkeypatch.setattr(tools, "_iniciar_video_interacao", fake_iniciar)
 
     with _ident("U", registrado=True):
         res = await tools.gerar_e_enviar_video_com_pessoas("praia", ["Ana"], "JID-destino")
@@ -175,4 +175,4 @@ async def test_gerar_video_com_pessoas_ok_debita_e_grava_nomes(monkeypatch):
     assert res == {"status": "gerando"}
     assert debitos == [("gerar-video", "U")]
     assert pendencias[0]["nomes_pessoas"] == ["Ana"]
-    assert pendencias[0]["operation_name"] == "operations/com-pessoas"
+    assert pendencias[0]["interaction_id"] == "operations/com-pessoas"

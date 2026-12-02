@@ -1061,44 +1061,50 @@ async def gerar_e_enviar_imagem_com_pessoas(
     return await _entregar(gerar_imagem_com_referencias(prompt, imagens), "enviar_imagem", jid)
 
 
-# --- Geração de VÍDEO (Veo) — operação ASSÍNCRONA ----------------------------
-# Diferente de imagem/música (síncronas, cabem no teto de 180s do bot), Veo
-# demora dezenas de segundos a minutos. A tool só DISPARA o início da operação
+# --- Geração de VÍDEO — operação ASSÍNCRONA ----------------------------------
+# Diferente de imagem/música (síncronas, cabem no teto de 180s do bot), vídeo
+# demora dezenas de segundos a minutos. A tool só DISPARA o início da geração
 # e grava uma pendência; `client/loop_poll_videos.py` faz o polling em
 # background e entrega via MCP quando terminar (ver docs/PLANO-gerar-video.md).
+#
+# Usa a Interactions API (mesma API já usada por `gerar_musica`), com
+# `response_format={"type": "video", ...}` e `background=True` — o modelo Veo
+# dedicado (`generate_videos`/`:predictLongRunning`) foi descontinuado; o SDK
+# instalado (google-genai) não tem ainda um tipo próprio pra response_format de
+# vídeo (só texto/áudio/imagem), por isso passamos um dict puro — é o mesmo
+# escape-hatch que o SDK já prevê (`ResponseFormat` aceita `Dict[str, Any]`).
 
 
-async def _iniciar_video_operacao(
-    prompt: str, fotos: list[dict] | None = None
-) -> types.GenerateVideosOperation:
-    """Único ponto que toca a API do Veo de verdade — chamada rápida, só pede
-    pro Google COMEÇAR a gerar (não espera terminar). `person_generation`
-    precisa ser explícito: o default da API pode recusar vídeo com pessoas.
-    `fotos`: lista de {"base64", "mimetype"} (mesmo formato de `rosto_repo.fotos_de`),
-    usada como referência de rosto (ASSET) — None/vazio = geração só por texto."""
-    referencias = [
-        types.VideoGenerationReferenceImage(
-            image=types.Image(
-                image_bytes=base64.b64decode(f["base64"]),
-                mime_type=f.get("mimetype") or "image/jpeg",
-            ),
-            reference_type=types.VideoGenerationReferenceType.ASSET,
-        )
-        for f in (fotos or [])
+def _montar_input_video(prompt: str, fotos: list[dict] | None = None) -> str | list[dict]:
+    """Monta o `input` da interação: string simples (só texto) ou lista com as
+    fotos de referência ANTES do texto (mesmo padrão de `gerar_imagem_com_referencias`:
+    a imagem entra primeiro, o texto explica o que fazer com ela)."""
+    if not fotos:
+        return prompt
+    itens = [
+        {"type": "image", "data": f["base64"], "mime_type": f.get("mimetype") or "image/jpeg"}
+        for f in fotos
     ]
+    itens.append({"type": "text", "text": prompt})
+    return itens
+
+
+async def _iniciar_video_interacao(prompt: str, fotos: list[dict] | None = None):
+    """Único ponto que toca a API de vídeo de verdade — chamada rápida, só pede
+    pra COMEÇAR a gerar em background (`background=True`, não espera terminar).
+    `fotos`: lista de {"base64", "mimetype"} (mesmo formato de `rosto_repo.fotos_de`),
+    usada como referência de rosto — None/vazio = geração só por texto."""
     client = genai.Client(api_key=settings.gemini_api_key)
-    return await client.aio.models.generate_videos(
+    return await client.aio.interactions.create(
         model=settings.gemini_video_model,
-        prompt=prompt,
-        config=types.GenerateVideosConfig(
-            person_generation=types.PersonGeneration.ALLOW_ADULT,
-            reference_images=referencias or None,
-        ),
+        input=_montar_input_video(prompt, fotos),
+        background=True,
+        response_format={"type": "video", "aspect_ratio": "9:16", "resolution": "720p"},
     )
 
 
 async def gerar_e_enviar_video(prompt: str, jid: str) -> dict:
-    """INICIA a geração de um VÍDEO a partir de um prompt em texto (Veo).
+    """INICIA a geração de um VÍDEO a partir de um prompt em texto.
 
     Operação ASSÍNCRONA: essa tool só DISPARA a geração — o vídeo chega depois,
     sozinho, em mensagem separada (pode levar alguns minutos). Responda
@@ -1119,13 +1125,13 @@ async def gerar_e_enviar_video(prompt: str, jid: str) -> dict:
         return {"erro": erro_cota}
 
     try:
-        operation = await _iniciar_video_operacao(prompt)
+        interacao = await _iniciar_video_interacao(prompt)
     except Exception as exc:  # noqa: BLE001 - erro de API: devolve a cota
         await permissoes_repo.devolver_uso("gerar-video", numero or "")
         return {"erro": f"Falha ao iniciar a geração do vídeo: {exc}"}
 
     await videos_pendentes_repo.criar(
-        jid=jid, numero=numero or "", operation_name=operation.name, prompt=prompt
+        jid=jid, numero=numero or "", interaction_id=interacao.id, prompt=prompt
     )
     return {"status": "gerando"}
 
@@ -1205,7 +1211,7 @@ async def gerar_e_enviar_video_com_pessoas(
         return {"erro": erro_cota}
 
     try:
-        operation = await _iniciar_video_operacao(prompt, fotos)
+        interacao = await _iniciar_video_interacao(prompt, fotos)
     except Exception as exc:  # noqa: BLE001 - erro de API: devolve a cota
         await permissoes_repo.devolver_uso("gerar-video", proprio or "")
         return {"erro": f"Falha ao iniciar a geração do vídeo: {exc}"}
@@ -1213,7 +1219,7 @@ async def gerar_e_enviar_video_com_pessoas(
     await videos_pendentes_repo.criar(
         jid=jid,
         numero=proprio or "",
-        operation_name=operation.name,
+        interaction_id=interacao.id,
         prompt=prompt,
         nomes_pessoas=[rotulo for _numero, rotulo in alvos],
     )

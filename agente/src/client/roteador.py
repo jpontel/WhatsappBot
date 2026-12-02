@@ -128,7 +128,7 @@ _TOOLS_POR_ROTA: dict[str, frozenset[str]] = {
     # decidir_rota, senão qualquer URL cai em "busca" (ver _RE_BUSCA) e o LLM
     # nunca vê as tools de baixar vídeo quando o roteador restringe o cardápio.
     "video": frozenset({"baixar_video_youtube", "baixar_video_twitter"}),
-    # GERAÇÃO de vídeo por IA (Veo) — rota DISTINTA de "video" (download de URL
+    # GERAÇÃO de vídeo por IA — rota DISTINTA de "video" (download de URL
     # existente). Reusa `_RE_VIDEO_NOUN` (abaixo) pro substantivo, mas com o
     # verbo de CRIAR (`_RE_GER_VERBO`), não o de baixar.
     "geracao_video": frozenset({"gerar_e_enviar_video", "gerar_e_enviar_video_com_pessoas"}),

@@ -17,7 +17,7 @@ async def test_criar_e_listar_pendentes(monkeypatch, tmp_path):
         id_ = await videos_pendentes_repo.criar(
             jid="5541999999999@s.whatsapp.net",
             numero="5541999999999",
-            operation_name="operations/abc123",
+            interaction_id="operations/abc123",
             prompt="um gato surfando",
             nomes_pessoas=["Ana"],
         )
@@ -28,7 +28,7 @@ async def test_criar_e_listar_pendentes(monkeypatch, tmp_path):
         p = pendentes[0]
         assert p["jid"] == "5541999999999@s.whatsapp.net"
         assert p["numero"] == "5541999999999"
-        assert p["operation_name"] == "operations/abc123"
+        assert p["interaction_id"] == "operations/abc123"
         assert p["prompt"] == "um gato surfando"
         assert json.loads(p["nomes_pessoas"]) == ["Ana"]
         assert p["tentativas"] == 0
@@ -46,7 +46,7 @@ async def test_criar_jid_de_grupo_difere_do_numero_debitado(monkeypatch, tmp_pat
         await videos_pendentes_repo.criar(
             jid="123456-group@g.us",
             numero="5541999999999",
-            operation_name="op",
+            interaction_id="op",
             prompt="p",
         )
         p = (await videos_pendentes_repo.listar_pendentes(10))[0]
@@ -60,7 +60,7 @@ async def test_criar_sem_pessoas_grava_nulo(monkeypatch, tmp_path):
     _reset(monkeypatch, tmp_path)
     try:
         await videos_pendentes_repo.criar(
-            jid="j", numero="n", operation_name="op", prompt="p", nomes_pessoas=None
+            jid="j", numero="n", interaction_id="op", prompt="p", nomes_pessoas=None
         )
         pendentes = await videos_pendentes_repo.listar_pendentes(10)
         assert pendentes[0]["nomes_pessoas"] is None
@@ -72,7 +72,7 @@ async def test_incrementar_tentativas(monkeypatch, tmp_path):
     _reset(monkeypatch, tmp_path)
     try:
         id_ = await videos_pendentes_repo.criar(
-            jid="j", numero="n", operation_name="op", prompt="p"
+            jid="j", numero="n", interaction_id="op", prompt="p"
         )
         assert await videos_pendentes_repo.incrementar_tentativa(id_) == 1
         assert await videos_pendentes_repo.incrementar_tentativa(id_) == 2
@@ -84,7 +84,7 @@ async def test_resolver_remove_linha(monkeypatch, tmp_path):
     _reset(monkeypatch, tmp_path)
     try:
         id_ = await videos_pendentes_repo.criar(
-            jid="j", numero="n", operation_name="op", prompt="p"
+            jid="j", numero="n", interaction_id="op", prompt="p"
         )
         assert len(await videos_pendentes_repo.listar_pendentes(10)) == 1
 
@@ -98,10 +98,10 @@ async def test_listar_pendentes_ordem_mais_antiga_primeiro(monkeypatch, tmp_path
     _reset(monkeypatch, tmp_path)
     try:
         id1 = await videos_pendentes_repo.criar(
-            jid="j1", numero="n1", operation_name="op1", prompt="p1"
+            jid="j1", numero="n1", interaction_id="op1", prompt="p1"
         )
         id2 = await videos_pendentes_repo.criar(
-            jid="j2", numero="n2", operation_name="op2", prompt="p2"
+            jid="j2", numero="n2", interaction_id="op2", prompt="p2"
         )
         pendentes = await videos_pendentes_repo.listar_pendentes(10)
         assert [p["id"] for p in pendentes] == [id1, id2]

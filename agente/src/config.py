@@ -29,11 +29,11 @@ class Settings(BaseSettings):
     # Geração de MÚSICA (Lyria 3). O `clip` gera clipes de ~30s (versão limitada);
     # o `pro` faria músicas longas (não usado, mais caro). Devolve MP3 base64.
     gemini_music_model: str = "lyria-3-clip-preview"
-    # Geração de VÍDEO (Veo). Operação assíncrona (começa rápido, termina em
-    # background) — ver `gerar_video`/`loop_poll_videos`. `person_generation`
-    # precisa ser explícito: o default da API pode ser DONT_ALLOW, que bloquearia
-    # a variante com rosto cadastrado (ver `gerar_video_com_pessoas`).
-    gemini_video_model: str = "veo-3.1-fast-generate-preview"
+    # Geração de VÍDEO. Via Interactions API (mesma de `gemini_music_model`),
+    # com `response_format={"type": "video", ...}` e `background=True` — começa
+    # rápido, termina em background (ver `gerar_e_enviar_video`/`loop_poll_videos`).
+    # O Veo dedicado (`generate_videos`) foi descontinuado; não confundir.
+    gemini_video_model: str = "gemini-omni-1.2-flash"
     # Modelos de fallback (em ordem) quando o primário falha com 429/503. Caímos
     # pro flash-lite (mais barato) só como rede de segurança. OBS: os modelos
     # gemini-2.5 foram descontinuados para contas novas (404 "no longer available
@@ -266,7 +266,7 @@ class Settings(BaseSettings):
     pendencia_lote_max: int = 50  # máx. de pendências processadas por varredura
     admin_jid: str = ""  # JID/numero do admin p/ avisos (ex.: desistência) — lido de ADMIN_JID
 
-    # Polling das operações de geração de VÍDEO (Veo) em andamento — mesma mecânica
+    # Polling das interações de geração de VÍDEO em andamento — mesma mecânica
     # de `pendencia_*`, fila própria (`videos_pendentes_repo`). Ao bater o teto de
     # tentativas, desiste, avisa o usuário e DEVOLVE a cota debitada (a geração não
     # saiu do forno, não é justo cobrar).

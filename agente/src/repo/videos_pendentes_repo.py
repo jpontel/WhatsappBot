@@ -1,4 +1,4 @@
-"""Fila persistida de operações de geração de VÍDEO (Veo) em andamento.
+"""Fila persistida de interações de geração de VÍDEO em andamento.
 
 `jid` (destino de ENTREGA, pode ser um GRUPO) e `numero` (quem teve a cota
 debitada, sempre uma pessoa) são guardados SEPARADOS — se a desistência (estouro
@@ -11,7 +11,7 @@ background, faz o polling da operação e entrega via MCP quando terminar — fo
 do ciclo request/response do `/chat` (ver docs/PLANO-gerar-video.md, Abordagem 1).
 
 Sobrevive a um restart do processo: ao contrário de uma tarefa `asyncio` solta,
-a linha fica no SQLite — o loop retoma o polling pelo `operation_name` salvo.
+a linha fica no SQLite — o loop retoma o polling pelo `interaction_id` salvo.
 
 Mesmo molde de `pendencias_repo`: conexão única, `threading.Lock`, timestamps no
 fuso de `settings.timezone`, funções síncronas expostas via `asyncio.to_thread`.
@@ -52,7 +52,7 @@ def _conexao() -> sqlite3.Connection:
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
                 jid TEXT NOT NULL,
                 numero TEXT NOT NULL,
-                operation_name TEXT NOT NULL,
+                interaction_id TEXT NOT NULL,
                 prompt TEXT NOT NULL,
                 nomes_pessoas TEXT,
                 tentativas INTEGER NOT NULL DEFAULT 0,
@@ -65,16 +65,16 @@ def _conexao() -> sqlite3.Connection:
 
 
 def _criar_sync(
-    jid: str, numero: str, operation_name: str, prompt: str, nomes_pessoas: list[str] | None
+    jid: str, numero: str, interaction_id: str, prompt: str, nomes_pessoas: list[str] | None
 ) -> int:
     with _lock:
         conn = _conexao()
         nomes_json = json.dumps(nomes_pessoas) if nomes_pessoas else None
         cursor = conn.execute(
             """INSERT INTO videos_pendentes
-               (jid, numero, operation_name, prompt, nomes_pessoas, tentativas, criado_em)
+               (jid, numero, interaction_id, prompt, nomes_pessoas, tentativas, criado_em)
                VALUES (?, ?, ?, ?, ?, 0, ?)""",
-            [jid, numero, operation_name, prompt, nomes_json, _agora()],
+            [jid, numero, interaction_id, prompt, nomes_json, _agora()],
         )
         conn.commit()
         return cursor.lastrowid
@@ -109,11 +109,11 @@ def _resolver_sync(id_: int) -> None:
 async def criar(
     jid: str,
     numero: str,
-    operation_name: str,
+    interaction_id: str,
     prompt: str,
     nomes_pessoas: list[str] | None = None,
 ) -> int:
-    return await asyncio.to_thread(_criar_sync, jid, numero, operation_name, prompt, nomes_pessoas)
+    return await asyncio.to_thread(_criar_sync, jid, numero, interaction_id, prompt, nomes_pessoas)
 
 
 async def listar_pendentes(limite: int) -> list[dict]:
