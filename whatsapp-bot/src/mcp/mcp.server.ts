@@ -28,8 +28,9 @@ import { isJidGroup, isLidUser, isPnUser, jidNormalizedUser } from '@whiskeysock
 const lastfmService = new LastfmService();
 
 const app = express();
-// imagens base64 estouram o limite padrão de 100kb do express
-app.use(express.json({ limit: '20mb' }));
+// imagens/vídeo em base64 estouram o limite padrão de 100kb do express (vídeo
+// gerado pela IA é bem maior que imagem/figurinha, daí o teto mais alto)
+app.use(express.json({ limit: '60mb' }));
 
 type McpToolResult = {
     content: { type: 'text'; text: string }[];
@@ -152,6 +153,30 @@ export async function enviarImagemHandler({
         return ok(`✅ Imagem enviada para ${jid}`);
     } catch (error) {
         return fail(`❌ Falha ao enviar imagem: ${(error as Error).message}`);
+    }
+}
+
+export async function enviarVideoHandler({
+    jid,
+    mediaBase64,
+    mimetype,
+}: {
+    jid: string;
+    mediaBase64: string;
+    mimetype?: string | undefined;
+}): Promise<McpToolResult> {
+    try {
+        const sock = whatsappService.recuperarInstancia();
+        const buffer = Buffer.from(mediaBase64, 'base64');
+
+        await sock.sendMessage(jid, {
+            video: buffer,
+            mimetype: mimetype || 'video/mp4',
+        });
+
+        return ok(`✅ Vídeo enviado para ${jid}`);
+    } catch (error) {
+        return fail(`❌ Falha ao enviar vídeo: ${(error as Error).message}`);
     }
 }
 
@@ -755,6 +780,25 @@ function inicializarServidor() {
             },
         },
         enviarImagemHandler,
+    );
+
+    server.registerTool(
+        'enviar_video',
+        {
+            description:
+                'Envia um vídeo (MP4) para o JID informado. Usado pela geração de vídeo por IA (assíncrona) — não espera resposta do turno de chat.',
+            inputSchema: {
+                jid: z.string().describe('JID do destinatário (ex: 5547999999999@s.whatsapp.net)'),
+                mediaBase64: z
+                    .string()
+                    .describe("Vídeo em base64, sem o prefixo 'data:video/...;base64,'"),
+                mimetype: z
+                    .string()
+                    .optional()
+                    .describe("Mimetype do vídeo (ex: 'video/mp4'). Default: video/mp4."),
+            },
+        },
+        enviarVideoHandler,
     );
 
     server.registerTool(

@@ -21,7 +21,8 @@ A raiz **é** um repositório Git (monorepo): o `.git` fica em `bot/` e versiona
 Bot Node.js + TypeScript que conecta ao WhatsApp via Baileys e despacha comandos digitados pelo usuário. Detalhes (comandos npm, ESM/NodeNext, sistema de comandos auto-descoberto, persistência SQLite, servidor MCP) ficam em `whatsapp-bot/CLAUDE.md`.
 
 Pontos relevantes para a integração entre os dois projetos:
-- O `whatsapp-bot` expõe um **servidor MCP** em `http://localhost:3001/mcp` (`StreamableHTTP`, stateless) com as tools `enviar_texto`, `enviar_imagem`, `enviar_sticker` e `reagir`. É a única superfície que o `agente/` enxerga do bot.
+- O `whatsapp-bot` expõe um **servidor MCP** em `http://localhost:3001/mcp` (`StreamableHTTP`, stateless) com as tools `enviar_texto`, `enviar_imagem`, `enviar_video`, `enviar_sticker` e `reagir`. É a única superfície que o `agente/` enxerga do bot.
+- O `agente/` também expõe `POST /admin/permissoes` (autenticado via header `X-Admin-Secret`, env `ADMIN_API_SECRET` compartilhada) — configura cota diária de uso por feature (ex.: geração de vídeo), chamado pelo comando `/permissoes` do bot.
 - O comando `/p` foi convertido em ponte HTTP: chama `POST {AGENT_URL}/chat` no agente, envia o texto retornado e reage com `💅`/`❌`. Toda a lógica de persona/histórico/IA agora mora no `agente/`.
 
 ### `agente/` — agente ADK

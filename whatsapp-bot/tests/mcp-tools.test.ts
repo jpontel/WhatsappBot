@@ -41,6 +41,7 @@ import {
     enviarTextoHandler,
     enviarImagemHandler,
     enviarStickerHandler,
+    enviarVideoHandler,
     reagirHandler,
     chartsLastfmHandler,
     baixarMusicaHandler,
@@ -103,6 +104,39 @@ describe('enviarImagemHandler', () => {
         });
 
         const r = await enviarImagemHandler({ jid: '5511@s.whatsapp.net', mediaBase64: PNG_B64 });
+
+        expect(r.isError).toBe(true);
+    });
+});
+
+describe('enviarVideoHandler', () => {
+    it('envia vídeo com mimetype informado e retorna sucesso', async () => {
+        const r = await enviarVideoHandler({
+            jid: '5511@s.whatsapp.net',
+            mediaBase64: PNG_B64,
+            mimetype: 'video/mp4',
+        });
+
+        const [jid, payload] = (sock.sendMessage as any).mock.calls[0];
+        expect(jid).toBe('5511@s.whatsapp.net');
+        expect(payload.video).toBeInstanceOf(Buffer);
+        expect(payload.mimetype).toBe('video/mp4');
+        expect(r.isError).toBeUndefined();
+    });
+
+    it('usa video/mp4 como default quando mimetype não vem', async () => {
+        await enviarVideoHandler({ jid: '5511@s.whatsapp.net', mediaBase64: PNG_B64 });
+
+        const [, payload] = (sock.sendMessage as any).mock.calls[0];
+        expect(payload.mimetype).toBe('video/mp4');
+    });
+
+    it('retorna isError quando recuperarInstancia lança', async () => {
+        recuperarInstancia.mockImplementation(() => {
+            throw new Error('off');
+        });
+
+        const r = await enviarVideoHandler({ jid: '5511@s.whatsapp.net', mediaBase64: PNG_B64 });
 
         expect(r.isError).toBe(true);
     });

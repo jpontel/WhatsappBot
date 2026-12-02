@@ -7,7 +7,8 @@ from urllib.parse import quote
 
 from fastapi import FastAPI
 
-from api import chat, health, logs
+from api import admin_permissoes, chat, health, logs
+from client.loop_poll_videos import loop_poll_videos
 from client.retry_pendencias import loop_retry
 from config import settings
 from shared import log_buffer
@@ -55,19 +56,25 @@ _instalar_tracing_langfuse()
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    """Sobe a rotina de retry de pendências como task de background e a cancela
-    no shutdown (o loop dorme antes do 1º ciclo, então não roda no boot).
+    """Sobe as rotinas de background (retry de pendências + polling de vídeo)
+    como tasks e cancela as duas no shutdown (ambas dormem antes do 1º ciclo,
+    então não rodam no boot).
     """
-    tarefa = asyncio.create_task(loop_retry())
+    tarefa_retry = asyncio.create_task(loop_retry())
+    tarefa_videos = asyncio.create_task(loop_poll_videos())
     try:
         yield
     finally:
-        tarefa.cancel()
+        tarefa_retry.cancel()
+        tarefa_videos.cancel()
         with suppress(asyncio.CancelledError):
-            await tarefa
+            await tarefa_retry
+        with suppress(asyncio.CancelledError):
+            await tarefa_videos
 
 
 app = FastAPI(title="agente", version="0.1.0", lifespan=lifespan)
 app.include_router(health.router)
 app.include_router(chat.router)
 app.include_router(logs.router)
+app.include_router(admin_permissoes.router)
