@@ -77,6 +77,7 @@ Tools registradas hoje (todas usam `whatsappService.recuperarInstancia()` para a
 
 - `enviar_texto(jid, texto)` — mensagem de texto.
 - `enviar_imagem(jid, mediaBase64, legenda?)` — imagem PNG/JPG.
+- `enviar_video(jid, mediaBase64, mimetype?)` — vídeo (MP4). Usado pela geração de vídeo por IA do `agente/` (assíncrona — chamado por `client/loop_poll_videos.py`, fora do ciclo `/chat`), não pelo LLM diretamente.
 - `enviar_sticker(jid, mediaBase64)` — converte PNG/JPG em figurinha via `wa-sticker-formatter`.
 - `reagir(jid, msgKey, emoji)` — reação na mensagem original; `msgKey` é o objeto `proto.IMessageKey` (id/remoteJid/fromMe/participant).
 
@@ -86,7 +87,7 @@ O consumidor atual é o projeto `agente/` (na raiz do repo, fora deste diretóri
 
 ### Ambiente
 
-O `.env` é carregado por `src/config/env.ts` — importe esse arquivo primeiro (e apenas via `import './config/env.js'` no topo de `index.ts`) para que `process.env` esteja populado antes que qualquer construtor de serviço o leia. Constantes centralizadas ficam no objeto `ENV` exportado; prefira adicionar variáveis novas lá em vez de ler `process.env` direto. Chaves em uso: `TELEFONE_CELULAR`, `GEMINI_API_KEY`, `LASTFM_API_KEY`/`LASTFM_API_URL`/`LASTFM_SHARED_SECRET`, `CRAFT_API_URL`, `HEAVY_API_URL`/`HEAVY_API_KEY`, `IS_DESENV`, `CHROME_FOLDER_MACOS`/`CHROME_FOLDER_LINUX`, `MCP_PORT` (default 3001), `AGENT_URL` (default `http://localhost:8000` — URL base do projeto `agente/`, usada pelo `/p`), `VACUO_GRUPO_ATIVO` (default `true`; só desliga com `false`) e `VACUO_GRUPO_DELAY_MS` (default `300000` = 5 min) — anti-vácuo de grupo (opt-in por grupo via `/vacuo on|off`).
+O `.env` é carregado por `src/config/env.ts` — importe esse arquivo primeiro (e apenas via `import './config/env.js'` no topo de `index.ts`) para que `process.env` esteja populado antes que qualquer construtor de serviço o leia. Constantes centralizadas ficam no objeto `ENV` exportado; prefira adicionar variáveis novas lá em vez de ler `process.env` direto. Chaves em uso: `TELEFONE_CELULAR`, `GEMINI_API_KEY`, `LASTFM_API_KEY`/`LASTFM_API_URL`/`LASTFM_SHARED_SECRET`, `CRAFT_API_URL`, `HEAVY_API_URL`/`HEAVY_API_KEY`, `IS_DESENV`, `CHROME_FOLDER_MACOS`/`CHROME_FOLDER_LINUX`, `MCP_PORT` (default 3001), `AGENT_URL` (default `http://localhost:8000` — URL base do projeto `agente/`, usada pelo `/p`), `ADMIN_API_SECRET` (segredo compartilhado com o `agente/` para o `/permissoes` chamar `POST /admin/permissoes` — precisa bater com o `ADMIN_API_SECRET` do `.env` do agente), `VACUO_GRUPO_ATIVO` (default `true`; só desliga com `false`) e `VACUO_GRUPO_DELAY_MS` (default `300000` = 5 min) — anti-vácuo de grupo (opt-in por grupo via `/vacuo on|off`).
 
 ## Convenções
 

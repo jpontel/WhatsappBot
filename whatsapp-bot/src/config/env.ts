@@ -20,6 +20,10 @@ export const ENV = {
     TELEFONE_CELULAR: process.env.TELEFONE_CELULAR,
     MCP_PORT: process.env.MCP_PORT,
     AGENT_URL: process.env.AGENT_URL ?? 'http://localhost:8000',
+    // Segredo compartilhado com o agente pro endpoint administrativo de escrita
+    // POST /admin/permissoes (a rede do agente é mais larga que a do /chat —
+    // compartilhada com outro projeto — então esse endpoint exige autenticação).
+    ADMIN_API_SECRET: process.env.ADMIN_API_SECRET,
     // JID/número do admin. Quando o bot roda numa conta dedicada, as mensagens do
     // admin chegam como fromMe=false — então o identificamos por este JID.
     ADMIN_JID: process.env.ADMIN_JID,

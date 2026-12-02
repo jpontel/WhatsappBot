@@ -12,7 +12,7 @@ from google import genai
 from google.genai import types
 
 from config import settings
-from repo import memoria_repo, rosto_repo
+from repo import memoria_repo, permissoes_repo, rosto_repo, videos_pendentes_repo
 from shared import log_buffer, request_context
 from shared.mcp_client import chamar_mcp, chamar_mcp_texto
 from shared.mystats_client import chamar_mystats
@@ -1059,6 +1059,165 @@ async def gerar_e_enviar_imagem_com_pessoas(
     midia = request_context.midia_atual()
     imagens = ([midia] if midia else []) + fotos
     return await _entregar(gerar_imagem_com_referencias(prompt, imagens), "enviar_imagem", jid)
+
+
+# --- Geração de VÍDEO (Veo) — operação ASSÍNCRONA ----------------------------
+# Diferente de imagem/música (síncronas, cabem no teto de 180s do bot), Veo
+# demora dezenas de segundos a minutos. A tool só DISPARA o início da operação
+# e grava uma pendência; `client/loop_poll_videos.py` faz o polling em
+# background e entrega via MCP quando terminar (ver docs/PLANO-gerar-video.md).
+
+
+async def _iniciar_video_operacao(
+    prompt: str, fotos: list[dict] | None = None
+) -> types.GenerateVideosOperation:
+    """Único ponto que toca a API do Veo de verdade — chamada rápida, só pede
+    pro Google COMEÇAR a gerar (não espera terminar). `person_generation`
+    precisa ser explícito: o default da API pode recusar vídeo com pessoas.
+    `fotos`: lista de {"base64", "mimetype"} (mesmo formato de `rosto_repo.fotos_de`),
+    usada como referência de rosto (ASSET) — None/vazio = geração só por texto."""
+    referencias = [
+        types.VideoGenerationReferenceImage(
+            image=types.Image(
+                image_bytes=base64.b64decode(f["base64"]),
+                mime_type=f.get("mimetype") or "image/jpeg",
+            ),
+            reference_type=types.VideoGenerationReferenceType.ASSET,
+        )
+        for f in (fotos or [])
+    ]
+    client = genai.Client(api_key=settings.gemini_api_key)
+    return await client.aio.models.generate_videos(
+        model=settings.gemini_video_model,
+        prompt=prompt,
+        config=types.GenerateVideosConfig(
+            person_generation=types.PersonGeneration.ALLOW_ADULT,
+            reference_images=referencias or None,
+        ),
+    )
+
+
+async def gerar_e_enviar_video(prompt: str, jid: str) -> dict:
+    """INICIA a geração de um VÍDEO a partir de um prompt em texto (Veo).
+
+    Operação ASSÍNCRONA: essa tool só DISPARA a geração — o vídeo chega depois,
+    sozinho, em mensagem separada (pode levar alguns minutos). Responda
+    confirmando que começou (ex.: "🎬 tô gerando, te aviso quando sair"), SEM
+    prometer um tempo exato e SEM dizer que já enviou.
+
+    Args:
+        prompt: descrição em texto do vídeo desejado (pt-BR).
+        jid: `usuario_jid` do contexto — pra onde o vídeo será entregue.
+
+    Returns:
+        `{"status": "gerando"}` ou `{"erro": "..."}` (limite diário atingido,
+        ou falha ao iniciar a geração).
+    """
+    numero, _eh_admin, _registrado = request_context.atual()
+    erro_cota = await permissoes_repo.debitar_uso("gerar-video", numero or "")
+    if erro_cota:
+        return {"erro": erro_cota}
+
+    try:
+        operation = await _iniciar_video_operacao(prompt)
+    except Exception as exc:  # noqa: BLE001 - erro de API: devolve a cota
+        await permissoes_repo.devolver_uso("gerar-video", numero or "")
+        return {"erro": f"Falha ao iniciar a geração do vídeo: {exc}"}
+
+    await videos_pendentes_repo.criar(
+        jid=jid, numero=numero or "", operation_name=operation.name, prompt=prompt
+    )
+    return {"status": "gerando"}
+
+
+async def gerar_e_enviar_video_com_pessoas(
+    prompt: str, nomes: list[str], jid: str, incluir_remetente: bool = False
+) -> dict:
+    """INICIA a geração de um VÍDEO com pessoas CADASTRADAS (usa a foto do rosto
+    delas como referência). Mesma resolução de nomes de
+    `gerar_e_enviar_imagem_com_pessoas` — passe os nomes como o usuário falou.
+
+    Operação ASSÍNCRONA, igual `gerar_e_enviar_video`: só DISPARA, o vídeo chega
+    depois em mensagem separada. Só funciona para quem tem ROSTO cadastrado com
+    foto — se faltar a foto de alguém, o retorno diz quem.
+
+    Args:
+        prompt: a cena/pedido em texto (pt-BR).
+        nomes: nomes das pessoas tal como o usuário falou.
+        jid: `usuario_jid` do contexto.
+        incluir_remetente: True se o pedido incluir o próprio usuário.
+
+    Returns:
+        `{"status": "gerando"}` ou `{"erro": "..."}`.
+    """
+    proprio, _eh_admin, registrado = request_context.atual()
+    if not registrado:
+        return {"erro": "Esse recurso é só para pessoas cadastradas."}
+
+    nomes_limpos = [n.strip() for n in (nomes or []) if (n or "").strip()]
+    if not nomes_limpos and not incluir_remetente:
+        return {"erro": "Preciso do nome de pelo menos uma pessoa."}
+
+    alvos: list[tuple[str, str]] = []
+    if incluir_remetente:
+        if not proprio:
+            return {"erro": "Não consegui identificar seu número."}
+        alvos.append((proprio, "você"))
+
+    vagas = max(settings.rosto_gen_max_pessoas - len(alvos), 0)
+    nomes_limpos = nomes_limpos[:vagas]
+
+    resultados = await asyncio.gather(*(buscar_contato(nome) for nome in nomes_limpos))
+    for nome, res in zip(nomes_limpos, resultados):
+        if "erro" in res:
+            return {"erro": f"Falha ao resolver '{nome}': {res['erro']}"}
+        contatos = res.get("contatos", [])
+        if not contatos:
+            return {
+                "erro": f"Não encontrei '{nome}' cadastrado(a) — confirme o nome ou cadastre antes."
+            }
+        melhor = _melhor_contato(nome, contatos)
+        if melhor is None:
+            opcoes = ", ".join(f"{c['nome']} ({c['jid'].split('@')[0]})" for c in contatos)
+            return {
+                "erro": f"Mais de uma pessoa bate com '{nome}' ({opcoes}) — peça pra especificar o número."
+            }
+        alvos.append((melhor["jid"], melhor["nome"]))
+
+    nums = [numero for numero, _rotulo in alvos]
+    try:
+        fotos = await rosto_repo.fotos_de(nums)
+    except Exception as exc:  # noqa: BLE001
+        return {"erro": f"Falha ao recuperar as fotos: {exc}"}
+    achados = {rosto_repo.normalizar_numero(f["numero"]) for f in fotos}
+    faltando = [
+        rotulo for numero, rotulo in alvos if rosto_repo.normalizar_numero(numero) not in achados
+    ]
+    if faltando:
+        return {
+            "erro": f"Sem foto cadastrada para: {', '.join(faltando)}. Cadastre o rosto dessas pessoas (com foto) antes."
+        }
+
+    # Cota só é debitada AQUI — depois que nome/foto já foram validados, pra não
+    # gastar cota num pedido que ia falhar de qualquer jeito por motivo alheio.
+    erro_cota = await permissoes_repo.debitar_uso("gerar-video", proprio or "")
+    if erro_cota:
+        return {"erro": erro_cota}
+
+    try:
+        operation = await _iniciar_video_operacao(prompt, fotos)
+    except Exception as exc:  # noqa: BLE001 - erro de API: devolve a cota
+        await permissoes_repo.devolver_uso("gerar-video", proprio or "")
+        return {"erro": f"Falha ao iniciar a geração do vídeo: {exc}"}
+
+    await videos_pendentes_repo.criar(
+        jid=jid,
+        numero=proprio or "",
+        operation_name=operation.name,
+        prompt=prompt,
+        nomes_pessoas=[rotulo for _numero, rotulo in alvos],
+    )
+    return {"status": "gerando"}
 
 
 async def buscar_contato(nome: str) -> dict:

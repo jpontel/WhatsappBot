@@ -128,6 +128,10 @@ _TOOLS_POR_ROTA: dict[str, frozenset[str]] = {
     # decidir_rota, senão qualquer URL cai em "busca" (ver _RE_BUSCA) e o LLM
     # nunca vê as tools de baixar vídeo quando o roteador restringe o cardápio.
     "video": frozenset({"baixar_video_youtube", "baixar_video_twitter"}),
+    # GERAÇÃO de vídeo por IA (Veo) — rota DISTINTA de "video" (download de URL
+    # existente). Reusa `_RE_VIDEO_NOUN` (abaixo) pro substantivo, mas com o
+    # verbo de CRIAR (`_RE_GER_VERBO`), não o de baixar.
+    "geracao_video": frozenset({"gerar_e_enviar_video", "gerar_e_enviar_video_com_pessoas"}),
     # Imagem no turno sem outra intenção: o modelo só "olha" e comenta — nenhuma
     # tool além da base. Maior economia de schema.
     "visao": frozenset(),
@@ -409,6 +413,13 @@ def decidir_rota(
     # 3) Geração visual (verbo de "fazer" + substantivo de imagem/figurinha).
     if _RE_GER_VERBO.search(m) and _RE_GER_NOUN.search(m):
         return "geracao_visual"
+
+    # 3.5) Geração de VÍDEO por IA (verbo de "fazer" + substantivo de vídeo).
+    # ANTES do download de vídeo (7.5): verbos diferentes (_RE_GER_VERBO vs
+    # _RE_VIDEO_VERBO = baixar/download), não colidem, mas geração é a intenção
+    # mais comum e fica mais perto das outras rotas de geração (3, 4).
+    if _RE_GER_VERBO.search(m) and _RE_VIDEO_NOUN.search(m):
+        return "geracao_video"
 
     # 4) Música (intenção explícita de compor, OU verbo de fazer + nome musical).
     if _RE_MUSICA.search(m) or (_RE_GER_VERBO.search(m) and _RE_MUSICA_NOUN.search(m)):

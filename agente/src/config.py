@@ -29,6 +29,11 @@ class Settings(BaseSettings):
     # Geração de MÚSICA (Lyria 3). O `clip` gera clipes de ~30s (versão limitada);
     # o `pro` faria músicas longas (não usado, mais caro). Devolve MP3 base64.
     gemini_music_model: str = "lyria-3-clip-preview"
+    # Geração de VÍDEO (Veo). Operação assíncrona (começa rápido, termina em
+    # background) — ver `gerar_video`/`loop_poll_videos`. `person_generation`
+    # precisa ser explícito: o default da API pode ser DONT_ALLOW, que bloquearia
+    # a variante com rosto cadastrado (ver `gerar_video_com_pessoas`).
+    gemini_video_model: str = "veo-3.1-fast-generate-preview"
     # Modelos de fallback (em ordem) quando o primário falha com 429/503. Caímos
     # pro flash-lite (mais barato) só como rede de segurança. OBS: os modelos
     # gemini-2.5 foram descontinuados para contas novas (404 "no longer available
@@ -260,6 +265,25 @@ class Settings(BaseSettings):
     pendencia_contexto_max: int = 10  # teto de mensagens de contexto reinjetadas no retry
     pendencia_lote_max: int = 50  # máx. de pendências processadas por varredura
     admin_jid: str = ""  # JID/numero do admin p/ avisos (ex.: desistência) — lido de ADMIN_JID
+
+    # Polling das operações de geração de VÍDEO (Veo) em andamento — mesma mecânica
+    # de `pendencia_*`, fila própria (`videos_pendentes_repo`). Ao bater o teto de
+    # tentativas, desiste, avisa o usuário e DEVOLVE a cota debitada (a geração não
+    # saiu do forno, não é justo cobrar).
+    video_poll_intervalo_seg: int = 10  # intervalo entre varreduras do loop
+    video_poll_max_tentativas: int = 60  # ~10 min de espera antes de desistir
+
+    # Cota diária GENÉRICA, admin-configurável por `/permissoes` (escalável a N
+    # features — hoje só "gerar-video"). Diferente do rate-limit de burst acima
+    # (`imagem_rate_max`/`musica_rate_max`): é persistida, reseta por dia
+    # corrido (`settings.timezone`) e tem override por pessoa.
+    limite_diario_default: int = 5
+
+    # Segredo compartilhado (bot ↔ agente) pro endpoint administrativo
+    # `POST /admin/permissoes` — a rede do agente é mais larga que `/chat`
+    # (compartilhada com outro projeto), então esse endpoint de ESCRITA precisa
+    # de autenticação própria, ao contrário de `/chat`/`/health`/`/logs`.
+    admin_api_secret: str = ""
 
     host: str = "0.0.0.0"
     port: int = 8000
