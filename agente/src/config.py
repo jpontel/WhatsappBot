@@ -277,7 +277,7 @@ class Settings(BaseSettings):
     # features — hoje só "gerar-video"). Diferente do rate-limit de burst acima
     # (`imagem_rate_max`/`musica_rate_max`): é persistida, reseta por dia
     # corrido (`settings.timezone`) e tem override por pessoa.
-    limite_diario_default: int = 5
+    limite_diario_default: int = 2
 
     # Segredo compartilhado (bot ↔ agente) pro endpoint administrativo
     # `POST /admin/permissoes` — a rede do agente é mais larga que `/chat`

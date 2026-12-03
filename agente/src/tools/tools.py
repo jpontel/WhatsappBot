@@ -1089,21 +1089,31 @@ def _montar_input_video(prompt: str, fotos: list[dict] | None = None) -> str | l
     return itens
 
 
-async def _iniciar_video_interacao(prompt: str, fotos: list[dict] | None = None):
+async def _iniciar_video_interacao(
+    prompt: str, fotos: list[dict] | None = None, duracao_segundos: int = 3
+):
     """Único ponto que toca a API de vídeo de verdade — chamada rápida, só pede
     pra COMEÇAR a gerar em background (`background=True`, não espera terminar).
     `fotos`: lista de {"base64", "mimetype"} (mesmo formato de `rosto_repo.fotos_de`),
-    usada como referência de rosto — None/vazio = geração só por texto."""
+    usada como referência de rosto — None/vazio = geração só por texto.
+    `duracao_segundos`: clampada em [3, 10] — 3s é o mínimo aceito pela API (e o
+    mais barato); 10s é o teto pra não deixar o custo por vídeo explodir."""
+    duracao_segundos = max(3, min(10, duracao_segundos))
     client = genai.Client(api_key=settings.gemini_api_key)
     return await client.aio.interactions.create(
         model=settings.gemini_video_model,
         input=_montar_input_video(prompt, fotos),
         background=True,
-        response_format={"type": "video", "aspect_ratio": "9:16", "resolution": "720p"},
+        response_format={
+            "type": "video",
+            "aspect_ratio": "9:16",
+            "resolution": "360p",
+            "duration": f"{duracao_segundos}s",
+        },
     )
 
 
-async def gerar_e_enviar_video(prompt: str, jid: str) -> dict:
+async def gerar_e_enviar_video(prompt: str, jid: str, duracao_segundos: int = 3) -> dict:
     """INICIA a geração de um VÍDEO a partir de um prompt em texto.
 
     Operação ASSÍNCRONA: essa tool só DISPARA a geração — o vídeo chega depois,
@@ -1114,6 +1124,8 @@ async def gerar_e_enviar_video(prompt: str, jid: str) -> dict:
     Args:
         prompt: descrição em texto do vídeo desejado (pt-BR).
         jid: `usuario_jid` do contexto — pra onde o vídeo será entregue.
+        duracao_segundos: duração do vídeo, de 3 a 10s (default 3s, o mais
+            barato). Só passe um valor maior se o usuário pedir algo mais longo.
 
     Returns:
         `{"status": "gerando"}` ou `{"erro": "..."}` (limite diário atingido,
@@ -1125,7 +1137,7 @@ async def gerar_e_enviar_video(prompt: str, jid: str) -> dict:
         return {"erro": erro_cota}
 
     try:
-        interacao = await _iniciar_video_interacao(prompt)
+        interacao = await _iniciar_video_interacao(prompt, duracao_segundos=duracao_segundos)
     except Exception as exc:  # noqa: BLE001 - erro de API: devolve a cota
         await permissoes_repo.devolver_uso("gerar-video", numero or "")
         return {"erro": f"Falha ao iniciar a geração do vídeo: {exc}"}
@@ -1137,7 +1149,11 @@ async def gerar_e_enviar_video(prompt: str, jid: str) -> dict:
 
 
 async def gerar_e_enviar_video_com_pessoas(
-    prompt: str, nomes: list[str], jid: str, incluir_remetente: bool = False
+    prompt: str,
+    nomes: list[str],
+    jid: str,
+    incluir_remetente: bool = False,
+    duracao_segundos: int = 3,
 ) -> dict:
     """INICIA a geração de um VÍDEO com pessoas CADASTRADAS (usa a foto do rosto
     delas como referência). Mesma resolução de nomes de
@@ -1152,6 +1168,8 @@ async def gerar_e_enviar_video_com_pessoas(
         nomes: nomes das pessoas tal como o usuário falou.
         jid: `usuario_jid` do contexto.
         incluir_remetente: True se o pedido incluir o próprio usuário.
+        duracao_segundos: duração do vídeo, de 3 a 10s (default 3s, o mais
+            barato). Só passe um valor maior se o usuário pedir algo mais longo.
 
     Returns:
         `{"status": "gerando"}` ou `{"erro": "..."}`.
@@ -1211,7 +1229,9 @@ async def gerar_e_enviar_video_com_pessoas(
         return {"erro": erro_cota}
 
     try:
-        interacao = await _iniciar_video_interacao(prompt, fotos)
+        interacao = await _iniciar_video_interacao(
+            prompt, fotos, duracao_segundos=duracao_segundos
+        )
     except Exception as exc:  # noqa: BLE001 - erro de API: devolve a cota
         await permissoes_repo.devolver_uso("gerar-video", proprio or "")
         return {"erro": f"Falha ao iniciar a geração do vídeo: {exc}"}
