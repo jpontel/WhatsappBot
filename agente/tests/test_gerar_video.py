@@ -93,7 +93,7 @@ async def test_gerar_video_ok_debita_cota_e_grava_pendencia(monkeypatch):
     debitos = _mock_debitar(monkeypatch, retorno=None)
     pendencias = _mock_criar_pendente(monkeypatch)
 
-    async def fake_iniciar(prompt, fotos=None):
+    async def fake_iniciar(prompt, fotos=None, duracao_segundos=3):
         assert prompt == "um gato surfando"
         assert fotos is None
         return _FakeInteracao("operations/abc")
@@ -163,7 +163,7 @@ async def test_gerar_video_com_pessoas_ok_debita_e_grava_nomes(monkeypatch):
     debitos = _mock_debitar(monkeypatch, retorno=None)
     pendencias = _mock_criar_pendente(monkeypatch)
 
-    async def fake_iniciar(prompt, fotos=None):
+    async def fake_iniciar(prompt, fotos=None, duracao_segundos=3):
         assert fotos is not None and len(fotos) == 1
         return _FakeInteracao("operations/com-pessoas")
 

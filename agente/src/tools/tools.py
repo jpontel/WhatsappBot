@@ -1229,9 +1229,7 @@ async def gerar_e_enviar_video_com_pessoas(
         return {"erro": erro_cota}
 
     try:
-        interacao = await _iniciar_video_interacao(
-            prompt, fotos, duracao_segundos=duracao_segundos
-        )
+        interacao = await _iniciar_video_interacao(prompt, fotos, duracao_segundos=duracao_segundos)
     except Exception as exc:  # noqa: BLE001 - erro de API: devolve a cota
         await permissoes_repo.devolver_uso("gerar-video", proprio or "")
         return {"erro": f"Falha ao iniciar a geração do vídeo: {exc}"}
